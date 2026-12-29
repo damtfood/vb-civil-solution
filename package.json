@@ -1,0 +1,22 @@
+{
+  "name": "vb-civil-solution",
+  "version": "1.3.0",
+  "description": "VB Civil Solution - Rental and Billing Manager",
+  "main": "main.js",
+  "author": "Dhineshkumar Adpc Murugan Trader",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win dir --x64"
+  },
+  "devDependencies": { "electron": "22.3.27", "@electron/fuses": "1.8.0", "javascript-obfuscator": "4.1.1", "electron-builder": "24.13.3" },
+  "build": {
+    "appId": "com.vbcivil.solution",
+    "afterPack": "./tools/fuses.js",
+    "productName": "VB Civil Solution",
+    "copyright": "Copyright (C) 2026 Dhineshkumar Adpc Murugan Trader",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "index.html", "icon.ico"],
+    "extraResources": [{ "from": "build-res/netbird", "to": "netbird" }],
+    "win": { "target": ["dir"], "icon": "icon.ico", "requestedExecutionLevel": "asInvoker" }
+  }
+}

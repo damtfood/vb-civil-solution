@@ -1,0 +1,32 @@
+// Conflicting Sales actions on two PCs.  Run: node tests/sales_two_pc.js
+const { chromium } = require(process.env.PW_PATH || 'playwright');
+(async()=>{const b=await chromium.launch(),p=await b.newPage();p.on('dialog',d=>d.accept());await p.goto('file://'+require('./_html.js').file);await p.waitForTimeout(900);
+console.log(await p.evaluate(()=>{const c=x=>JSON.parse(JSON.stringify(x)),o={};
+ const P=(id,name,q)=>({id,name,stock:q,adjust:q,price:1});
+ const base=freshDB();base.spProducts=[P(1,'A',100)];base.spInvoices=[];base.spReturns=[];base._spid=2;
+ const inv=(d,pid,q)=>{const id=d._spid++;d.spInvoices.push({id,no:'INV-'+id,created:''+Math.random(),lines:[{pid,qty:q}],pays:[],total:q});return id};
+ const ret=(d,invId,pid,q)=>{const id=d._spid++;d.spReturns.push({id,no:'RET-'+id,invId,created:''+Math.random(),lines:[{pid,qty:q}],amount:q})};
+ const np=(d,name,q)=>{const id=d._spid++;d.spProducts.push(P(id,name,q));return id};
+ const run=(n,fh,fm,b0)=>{const s=c(b0||base),h=c(s),m=c(s);fh(h);fm(m);const r=__mergeDB(s,m,h);const old=window.DB;window.DB=r.db;try{spFixDupes();spRecalc();const d=r.db,nm=id=>(d.spProducts.find(x=>x.id===id)||{}).name;
+   o[n]=d.spProducts.map(x=>x.name+'='+x.stock).join(' ')+' | inv '+d.spInvoices.map(i=>i.id+':'+i.lines.map(l=>nm(l.pid)+'x'+l.qty)).join(' ')+' | ret '+d.spReturns.map(x=>'of'+x.invId+':'+x.lines.map(l=>nm(l.pid)+'x'+l.qty)).join(' ')}finally{window.DB=old}};
+ run('newProducts (B=10-2=8, C=20-5=15)',h=>inv(h,np(h,'B',10),2),m=>inv(m,np(m,'C',20),5));
+ run('invoice+return both (A=100-10-7+3=86)',h=>inv(h,1,10),m=>{const i=inv(m,1,7);ret(m,i,1,3)});
+ const s2=c(base);const i0=inv(s2,1,10);
+ run('same invoice returned on both, 10 each (A must be 100)',h=>ret(h,i0,1,10),m=>ret(m,i0,1,10),s2);
+ run('host deletes invoice, mine returns it (A=100)',h=>{h.spInvoices=[]},m=>ret(m,i0,1,4),s2);
+ const s3=c(base);const i3=inv(s3,1,10);ret(s3,i3,1,0);s3.spReturns=[];
+ run('mine deletes invoice, host returns it (A=94)',h=>ret(h,i3,1,4),m=>{m.spInvoices=[]},s3);
+ run('two real partial returns 3 and 4 are both kept (A=97)',h=>ret(h,i0,1,3),m=>ret(m,i0,1,4),s2);
+ let seed=5;const R=n=>(seed=(seed*16807)%2147483647)%n;let wrong=0;
+ for(let k=0;k<400;k++){const sb=c(base);for(let i=0;i<R(3);i++)inv(sb,1,1+R(5));
+  const act=d=>{for(let j=0;j<1+R(3);j++){const t=R(4),iv=d.spInvoices[R(d.spInvoices.length||1)];
+   if(t===0)inv(d,1,1+R(5));else if(t===1){const id=np(d,'N'+R(999),50);inv(d,id,1+R(5))}else if(t===2&&iv){const l=iv.lines[0],done=d.spReturns.filter(x=>x.invId===iv.id).reduce((a,x)=>a+x.lines[0].qty,0);if(l.qty>done)ret(d,iv.id,l.pid,1+R(l.qty-done))}else if(t===3&&iv&&!d.spReturns.some(x=>x.invId===iv.id))d.spInvoices=d.spInvoices.filter(x=>x!==iv)}};
+  const h=c(sb),m=c(sb);act(h);act(m);const r=__mergeDB(sb,m,h).db;const old=window.DB;window.DB=r;try{spFixDupes();spRecalc();
+   const ids=r.spProducts.map(x=>x.id);if(new Set(ids).size!==ids.length)wrong++;
+   r.spReturns.forEach(x=>{const iv=r.spInvoices.find(i=>i.id===x.invId);if(!iv||x.lines.some(l=>!iv.lines.some(q=>q.pid===l.pid)))wrong++});
+   r.spInvoices.forEach(iv=>iv.lines.forEach(l=>{const back=r.spReturns.filter(x=>x.invId===iv.id).reduce((a,x)=>a+x.lines.filter(y=>y.pid===l.pid).reduce((u,y)=>u+y.qty,0),0);if(back>l.qty)wrong++}));
+   r.spProducts.forEach(pr=>{let e=pr.adjust;r.spInvoices.forEach(i=>i.lines.forEach(l=>{if(l.pid===pr.id)e-=l.qty}));r.spReturns.forEach(i=>i.lines.forEach(l=>{if(l.pid===pr.id)e+=l.qty}));if(pr.stock!==e)wrong++});
+  }finally{window.DB=old}}
+ o['400 random two-PC merges']=wrong?wrong+' WRONG':'consistent';
+ const want=['B=8 C=15','A=86','A=100 ','A=94','A=94','A=97','consistent'];const keys=Object.keys(o);let bad=0;keys.forEach((k,n)=>{if(!o[k].includes(want[n]))bad++});
+ return (bad?'FAIL ':'PASS ')+JSON.stringify(o,null,1)}));await b.close();})();

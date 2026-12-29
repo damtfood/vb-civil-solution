@@ -1,0 +1,30 @@
+// Notebook, Sales money in the totals, Customers advance filter
+const { chromium } = require(process.env.PW_PATH || 'playwright');
+(async()=>{
+  const b=await chromium.launch(); const p=await b.newPage({viewport:{width:1300,height:900}}); const errs=[];
+  p.on('pageerror',e=>errs.push(e.message)); p.on('dialog',d=>d.accept());
+  await p.goto('file://'+require('./_html.js').file); await p.waitForTimeout(900);
+  let fail=0; const ok=(c,m)=>{ console.log((c?'PASS ':'FAIL ')+m); if(!c) fail++; };
+  const txt=s=>p.evaluate(s=>(document.querySelector(s)||{}).innerText||'',s);
+  await p.evaluate(()=>{ DB.spInvoices=[{id:1,no:'INV-1',date:td(),time:'10:00',cust:{name:'Ravi',phone:''},lines:[],total:1000,pays:[{method:'Cash',amount:600,date:td()}]}]; DB.spReturns=[]; swMain('dashboard'); });
+  ok((await txt('#md-root')).includes('₹600'),'month dashboard counts Sales money');
+  ok((await txt('#md-root')).includes('₹400'),'month dashboard counts Sales pending');
+  ok(await p.isVisible('.box:has-text("Sales — full summary")'),'Sales summary still on the dashboard');
+  await p.screenshot({path:'/tmp/dash.png'});
+  await p.evaluate(()=>nbOpen()); ok(await p.isVisible('#nb-wrap'),'Notebook opens');
+  ok((await txt('#nb-wrap')).includes('Sales'),'Notebook lists Sales income');
+  await p.screenshot({path:'/tmp/nb.png'});
+  await p.evaluate(()=>{ nbClose(); DB.sales=[{bill_no:'B1',customer:'Kumar',phone:'9000000000',created_at:td(),out_date:td(),items:[],advance:500,total:0}]; swMain('clients'); }); await p.waitForTimeout(500); ok(await p.isVisible('#cl-adv-tabs'),'advance filter shown');
+  await p.evaluate(()=>swMain('sales')); ok(await p.isVisible('#sp-root'),'Sales tab still works');
+  await p.evaluate(()=>{ DB.sales=[]; swMain('dashboard'); nbOpen(); setDashboardPeriod('all'); });
+  ok((await txt('#dash-pend')).includes('Sales பாக்கி'),'pending breakdown includes Sales');
+  ok((await txt('#dash-items')).includes('Sales ₹600'),'item-wise total explains Sales money');
+  const pays=await p.evaluate(()=>{ DB.spProducts=[{id:5,name:'X',price:100,gst:0,stock:50,cost:50}]; DB.spInvoices=[{id:2,no:'INV-2',date:'2026-01-05',time:'10:00',cust:{name:'A',phone:''},inter:false,bd:0,lines:[{pid:5,name:'X',qty:3,price:100,gst:0,disc:0}],total:300,pays:[{method:'Cash',amount:100,date:'2026-01-05',time:'10:00'}]}]; swMain('sales'); spEdit(2); return true; });
+  const kept=await p.evaluate(()=>{ spPlace(false); return DB.spInvoices[0].pays; });
+  ok(kept.length===1&&kept[0].date==='2026-01-05'&&kept[0].amount===100,'editing an invoice keeps the old payment date '+JSON.stringify(kept));
+  const ch=await p.evaluate(()=>{ swMain('sales'); spEdit(2); const i=[...document.querySelectorAll('#sp-root input')]; DB.spInvoices[0].pays=[{method:'Cash',amount:100,date:'2026-01-05',time:'10:00'}];
+    spEdit(2); spPayFull(); spPlace(false); const full=DB.spInvoices[0].pays; return full; });
+  ok(ch.some(x=>x.date==='2026-01-05'&&x.amount===100)&&ch.reduce((s,x)=>s+x.amount,0)===300,'extra money on edit is dated today, old money keeps its date '+JSON.stringify(ch));
+  ok(!errs.length,'no page errors '+errs.join(' | '));
+  console.log(fail?fail+' failed':'all passed'); await b.close(); process.exit(fail?1:0);
+})();

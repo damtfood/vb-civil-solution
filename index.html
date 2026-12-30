@@ -13118,5 +13118,47 @@ function hostCommit(){ dirty=false; mark(false); nextRev(); stCache=null; persis
   setTimeout(fit,1000);
 })();
 </script>
+<script>
+/* Product search: Small Construction (Dispatch/Return) + Site Ledger (OUT/IN/Missing). Only hides rows - typed qty/rate stay. */
+(function(){
+  var IDS={'d-tbody':1,'r-tbody':1,'so-tbody':0,'si-tbody':0,'sm-tbody':0}, Q={};
+  function filter(tb,col){
+    var words=(Q[tb.id]||'').toLowerCase().split(/\s+/).filter(Boolean), show=true, found=0;
+    Array.prototype.forEach.call(tb.rows,function(tr){
+      if(tr.cells.length>2){
+        var c=tr.cells[col], name=c?c.textContent.toLowerCase():'';
+        show=words.every(function(w){ return name.indexOf(w)>-1; });
+        if(show) found++;
+      }
+      var d=(words.length && (!show || tr.cells.length<3))?'none':'';
+      if(tr.style.display!==d) tr.style.display=d;
+    });
+    var m=document.getElementById(tb.id+'-none');
+    if(m){ var t=(words.length && !found)?'Product kidaikkala / No product found':''; if(m.textContent!==t) m.textContent=t; }
+  }
+  function attach(){
+    Object.keys(IDS).forEach(function(id){
+      var tb=document.getElementById(id); if(!tb) return;
+      var table=tb.closest('table'), wrap=table.parentNode;
+      if(!document.getElementById(id+'-q')){
+        var box=document.createElement('div');
+        box.style.cssText='margin:10px 0 6px';
+        box.innerHTML='<input type="search" id="'+id+'-q" autocomplete="off" placeholder="🔍 Search product" style="width:100%;max-width:360px;padding:9px 12px;border:1.5px solid var(--bd);border-radius:8px"><div id="'+id+'-none" style="font-size:12px;color:var(--mu);margin-top:4px"></div>';
+        wrap.parentNode.insertBefore(box,wrap);
+        var inp=box.firstChild; inp.value=Q[id]||'';
+        inp.addEventListener('input',function(){ Q[id]=inp.value; var b=document.getElementById(id); if(b) filter(b,IDS[id]); });
+        inp.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); e.stopPropagation(); } });
+      }
+      filter(tb,IDS[id]);
+    });
+  }
+  var waiting=false;
+  new MutationObserver(function(){
+    if(waiting) return; waiting=true;
+    setTimeout(function(){ waiting=false; attach(); },30);
+  }).observe(document.body,{childList:true,subtree:true});
+  attach();
+})();
+</script>
 </body>
 </html>
